@@ -138,7 +138,7 @@ async function serveQishuiApi(options = {}) {
   const app = await constructServer(options)
   const port = options.port || config.port
   const host = options.host || config.host
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const server = app.listen(port, host, () => {
       console.log(`qishui-api listening on http://${host}:${port}`)
       resolve(server)
