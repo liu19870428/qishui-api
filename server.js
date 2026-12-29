@@ -85,6 +85,22 @@ async function constructServer({ authMode, carAuth } = {}) {
     }, req.traceId))
   })
 
+  app.get('/dl', (req, res) => {
+    res.set('Content-Type', 'text/html; charset=utf-8')
+    res.send(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1"><title>汽水音乐下载</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);color:#fff;padding:20px}.card{width:100%;max-width:480px;background:rgba(255,255,255,.08);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.15);border-radius:24px;padding:36px 28px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center}h1{margin:0 0 8px;font-size:32px;letter-spacing:1px}.sub{margin:0 0 24px;color:rgba(255,255,255,.65);font-size:14px}textarea{width:100%;border:none;outline:none;border-radius:16px;padding:14px 16px;font-size:16px;resize:vertical;background:rgba(255,255,255,.92);color:#222}button{margin-top:18px;width:100%;border:none;cursor:pointer;border-radius:999px;padding:14px 30px;font-size:18px;font-weight:600;color:#fff;background:linear-gradient(90deg,#00c6ff,#0072ff);box-shadow:0 10px 24px rgba(0,114,255,.4)}button:active{transform:scale(.98)}#s{min-height:22px;margin:18px 0 0;color:rgba(255,255,255,.85);font-size:15px;word-break:break-all}</style></head><body><main class="card"><h1>汽水音乐下载</h1><p class="sub">粘贴汽水音乐分享链接，一键下载</p><textarea id=u rows=4 placeholder="粘贴汽水音乐分享链接"></textarea><button id=b>下载</button><p id=s></p></main><script>
+b.onclick=async()=>{s.textContent='解析中...';try{
+let r=await(await fetch('/dl/resolve?url='+encodeURIComponent(u.value))).json();
+let id=r.data.track_id;
+let info=await(await fetch('/download/url?track_id='+id)).json();
+s.textContent='下载中: '+info.data.name;
+let f=await(await fetch('/download/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({track_id:id})})).json();
+let bin=atob(f.data.audio_base64);let arr=new Uint8Array(bin.length);
+for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([arr],{type:'audio/mp4'}));
+a.download=info.data.name+'.m4a';a.click();s.textContent='已下载: '+info.data.name;
+}catch(e){s.textContent='失败: '+e.message}}
+</script></body></html>`)
+  })
   app.get('/health', (req, res) => {
     res.json(ok({ status: 'ok' }, req.traceId))
   })
