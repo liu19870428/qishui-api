@@ -63,7 +63,7 @@ async function refreshQrCache() {
   if (qrCacheRefreshing || !qrCachePort) return;
   qrCacheRefreshing = true;
   try {
-    const response = await fetch('http://127.0.0.1:' + qrCachePort + '/auth/qrcode', { signal: AbortSignal.timeout(10000) });
+    const response = await fetch('http://127.0.0.1:' + qrCachePort + '/auth/qrcode', { signal: AbortSignal.timeout(90000) });
     const result = await response.json();
     const data = result && result.data ? result.data : null;
     if (!data || !data.qrcode || !data.token) throw new Error('二维码数据不完整');
