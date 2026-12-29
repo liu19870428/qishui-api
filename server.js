@@ -85,21 +85,26 @@ async function constructServer({ authMode, carAuth } = {}) {
     }, req.traceId))
   })
 
+  app.get('/dl/file', async (req, res) => {
+    try {
+      const base = 'http://127.0.0.1:' + (process.env.PORT || 3300)
+      const r = await (await fetch(base + '/dl/resolve?url=' + encodeURIComponent(req.query.url || ''))).json()
+      const id = r.data.track_id
+      const info = await (await fetch(base + '/download/url?track_id=' + id)).json()
+      const audio = await fetch(info.data.audio_url)
+      res.set('Content-Type', 'audio/mp4')
+      res.set('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(info.data.name + '.m4a'))
+      const len = audio.headers.get('content-length')
+      if (len) res.set('Content-Length', len)
+      const { Readable } = require('stream')
+      Readable.fromWeb(audio.body).pipe(res)
+    } catch (e) { res.status(500).send('下载失败: ' + e.message) }
+  })
   app.get('/dl', (req, res) => {
     res.set('Content-Type', 'text/html; charset=utf-8')
-    res.send(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1"><title>汽水音乐下载</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);color:#fff;padding:20px}.card{width:100%;max-width:480px;background:rgba(255,255,255,.08);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.15);border-radius:24px;padding:36px 28px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center}h1{margin:0 0 8px;font-size:32px;letter-spacing:1px}.sub{margin:0 0 24px;color:rgba(255,255,255,.65);font-size:14px}textarea{width:100%;border:none;outline:none;border-radius:16px;padding:14px 16px;font-size:16px;resize:vertical;background:rgba(255,255,255,.92);color:#222}button{margin-top:18px;width:100%;border:none;cursor:pointer;border-radius:999px;padding:14px 30px;font-size:18px;font-weight:600;color:#fff;background:linear-gradient(90deg,#00c6ff,#0072ff);box-shadow:0 10px 24px rgba(0,114,255,.4)}button:active{transform:scale(.98)}#s{min-height:22px;margin:18px 0 0;color:rgba(255,255,255,.85);font-size:15px;word-break:break-all}</style></head><body><main class="card"><h1>汽水音乐下载</h1><p class="sub">粘贴汽水音乐分享链接，一键下载</p><textarea id=u rows=4 placeholder="粘贴汽水音乐分享链接"></textarea><button id=b>下载</button><p id=s></p></main><script>
-b.onclick=async()=>{s.textContent='解析中...';try{
-let r=await(await fetch('/dl/resolve?url='+encodeURIComponent(u.value))).json();
-let id=r.data.track_id;
-let info=await(await fetch('/download/url?track_id='+id)).json();
-s.textContent='下载中: '+info.data.name;
-let f=await(await fetch('/download/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({track_id:id})})).json();
-let bin=atob(f.data.audio_base64);let arr=new Uint8Array(bin.length);
-for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
-let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([arr],{type:'audio/mp4'}));
-a.download=info.data.name+'.m4a';a.click();s.textContent='已下载: '+info.data.name;
-}catch(e){s.textContent='失败: '+e.message}}
-</script></body></html>`)
+    res.send(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1"><title>汽水音乐下载</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(circle at center,#062b12,#000 75%);overflow:hidden;color:#fff;padding:20px}#rain{position:fixed;inset:0;z-index:0}.card{position:relative;z-index:1;width:70vw;max-width:340px;background:rgba(5,25,10,.55);backdrop-filter:blur(12px);border:1px solid rgba(173,255,47,.4);border-radius:20px;padding:20px 16px;box-shadow:0 0 40px rgba(173,255,47,.25),0 20px 50px rgba(0,0,0,.6);text-align:center}h1{margin:0 0 8px;font-size:30px;letter-spacing:2px;color:#eaffb0;text-shadow:0 0 8px #adff2f,0 0 20px #7fff00,0 0 40px rgba(173,255,47,.6)}.sub{margin:0 0 24px;color:rgba(255,255,255,.65);font-size:14px}textarea{width:100%;border:none;outline:none;border-radius:16px;padding:14px 16px;font-size:16px;resize:vertical;background:rgba(255,255,255,.92);color:#222}button{margin-top:18px;width:100%;border:none;cursor:pointer;border-radius:999px;padding:14px 30px;font-size:18px;font-weight:600;color:#102a00;background:linear-gradient(90deg,#adff2f,#32cd32);box-shadow:0 10px 24px rgba(173,255,47,.35)}button:active{transform:scale(.98)}#s{min-height:22px;margin:18px 0 0;color:rgba(255,255,255,.85);font-size:15px;word-break:break-all}</style></head><body><canvas id=rain></canvas><main class="card"><h1>汽水音乐下载</h1><p class="sub">粘贴汽水音乐分享链接，一键下载</p><textarea id=u rows=4 placeholder="粘贴汽水音乐分享链接"></textarea><button id=b>下载</button><p id=s></p></main><script>
+b.onclick=()=>{s.textContent='已开始下载，看浏览器下载进度';location.href='/dl/file?url='+encodeURIComponent(u.value)}
+</script><script>const cv=document.getElementById('rain'),ctx=cv.getContext('2d');let W,H,cols,drops;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;cols=Math.floor(W/16);drops=Array.from({length:cols},()=>({y:Math.random()*H/16,s:0.5+Math.random()}))}rs();addEventListener('resize',rs);const glyphs='刘成刚アイウエオカキクケコサシスセソ0123456789ABCDEF<>/|=+*',palette=['#adff2f','#7fff00','#ccff66','#6b8e23','#eaffb0'];setInterval(()=>{ctx.fillStyle='rgba(0,12,0,0.09)';ctx.fillRect(0,0,W,H);ctx.font='16px monospace';drops.forEach((d,i)=>{ctx.fillStyle=palette[Math.floor(Math.random()*palette.length)];ctx.fillText(glyphs[Math.floor(Math.random()*glyphs.length)],i*16,d.y*16);if(d.y*16>H&&Math.random()>0.975)d.y=0;d.y+=d.s})},50);</script></body></html>`)
   })
   app.get('/health', (req, res) => {
     res.json(ok({ status: 'ok' }, req.traceId))
