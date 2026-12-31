@@ -85,12 +85,26 @@ async function constructServer({ authMode, carAuth } = {}) {
     }, req.traceId))
   })
 
+  let savedSessionCookie = ''
+  app.post('/auth/qrcode/status', async (req, res, next) => {
+    try {
+      const data = await client.authQrcodeStatus(mergeInput(req))
+      if (data && data.status === 'confirmed' && data.auth && data.auth.sessionid) {
+        savedSessionCookie = 'sessionid=' + data.auth.sessionid + ';'
+      }
+      return res.json(ok(data, req.traceId))
+    } catch (error) { return next(error) }
+  })
+  app.get('/dl/qr', (req, res) => {
+    res.set('Content-Type', 'text/html; charset=utf-8')
+    res.send(`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>扫码登录</title><style>body{margin:0;min-height:100vh;background:#000;color:#d8ffb0;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}img{width:260px;height:260px;background:#fff;border-radius:12px}button{background:#1ed760;color:#001a08;border:0;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700}</style></head><body><h2>抖音扫码登录</h2><img id="qr" alt="二维码加载中"><div id="msg">加载中…</div><button onclick="load()">刷新二维码</button><script>let timer;async function load(){clearInterval(timer);document.getElementById('msg').textContent='加载中…';const r=await (await fetch('/auth/qrcode')).json();document.getElementById('qr').src='data:image/png;base64,'+r.data.qrcode;document.getElementById('msg').textContent='请用抖音扫码';const token=r.data.token;timer=setInterval(async()=>{try{const s=await (await fetch('/auth/qrcode/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})).json();if(s.data&&s.data.status==='confirmed'){clearInterval(timer);document.getElementById('msg').textContent='登录成功，可以去下载了';}}catch(e){}},2000)}load();</script></body></html>`)
+  })
   app.get('/dl/file', async (req, res) => {
     try {
       const base = 'http://127.0.0.1:' + (process.env.PORT || 3300)
       const r = await (await fetch(base + '/dl/resolve?url=' + encodeURIComponent(req.query.url || ''))).json()
       const id = r.data.track_id
-      const info = await (await fetch(base + '/download/url?track_id=' + id)).json()
+      const info = await (await fetch(base + '/download/url?track_id=' + id, { headers: savedSessionCookie ? { Cookie: savedSessionCookie } : {} })).json()
       const audio = await fetch(info.data.audio_url)
       res.set('Content-Type', 'audio/mp4')
       res.set('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(info.data.name + '.m4a'))
